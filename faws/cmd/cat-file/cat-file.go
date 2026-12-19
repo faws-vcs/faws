@@ -1,8 +1,6 @@
 package cat_file
 
 import (
-	"os"
-
 	"github.com/faws-vcs/faws/faws/app"
 	"github.com/faws-vcs/faws/faws/app/repository"
 	"github.com/faws-vcs/faws/faws/cmd/helpinfo"
@@ -19,6 +17,7 @@ var cat_file_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&cat_file_cmd)
 	flags := cat_file_cmd.Flags()
 	flags.BoolP("pretty-print", "p", false, "pretty-print the contents of object based on its type.")
 	root.RootCmd.AddCommand(&cat_file_cmd)
@@ -37,15 +36,8 @@ func run_cat_file_cmd(cmd *cobra.Command, args []string) {
 		panic(err)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	var params = repository.CatFileParams{
-		Directory:   working_directory,
+		Directory:   app.RepositoryDir(cmd),
 		Ref:         object,
 		PrettyPrint: pretty_print,
 	}

@@ -34,6 +34,12 @@ import (
 	_ "github.com/faws-vcs/faws/faws/cmd/tracker"
 	_ "github.com/faws-vcs/faws/faws/cmd/write-tree"
 
+	_ "github.com/faws-vcs/faws/faws/cmd/read-archive"
+	_ "github.com/faws-vcs/faws/faws/cmd/write-archive"
+
+	_ "github.com/faws-vcs/faws/faws/cmd/read-tags"
+	_ "github.com/faws-vcs/faws/faws/cmd/write-tags"
+
 	_ "github.com/faws-vcs/faws/faws/cmd/version"
 
 	"github.com/faws-vcs/faws/faws/cmd/root"

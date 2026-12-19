@@ -1,8 +1,6 @@
 package init
 
 import (
-	"os"
-
 	"github.com/faws-vcs/faws/faws/app"
 	"github.com/faws-vcs/faws/faws/app/repository"
 	"github.com/faws-vcs/faws/faws/cmd/helpinfo"
@@ -18,6 +16,7 @@ var init_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&init_cmd)
 	flags := init_cmd.Flags()
 	flags.BoolP("force", "f", false, "initialize even if directory is non-empty")
 
@@ -25,16 +24,9 @@ func init() {
 }
 
 func run_init_cmd(cmd *cobra.Command, args []string) {
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	// initialize the repository
 	var params = repository.InitParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 	}
 	if len(args) > 0 {
 		params.Remote = args[0]

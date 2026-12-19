@@ -121,7 +121,10 @@ func (repo *Repository) visit_all_objects(vq *visitor_queue) (err error) {
 	}
 
 	for _, tag := range tags {
-		vq.object_queue.Push(tag.CommitHash)
+		// the commit must actually exist in order to be visited
+		if _, err = repo.StatObject(tag.CommitHash); err == nil {
+			vq.object_queue.Push(tag.CommitHash)
+		}
 	}
 
 	// notify the CLI/GUI/remote client/whatever that we're starting to pull objects
@@ -129,6 +132,16 @@ func (repo *Repository) visit_all_objects(vq *visitor_queue) (err error) {
 	visiting_objects.Stage = event.StageVisitObjects
 	repo.notify(event.NotifyBeginStage, &visiting_objects)
 
+	err = repo.visit_all_in_queue(vq)
+	// notify that we are done pulling objects
+	if err == nil {
+		visiting_objects.Success = true
+	}
+	repo.notify(event.NotifyCompleteStage, &visiting_objects)
+	return
+}
+
+func (repo *Repository) visit_all_in_queue(vq *visitor_queue) (err error) {
 	num_workers := runtime.NumCPU()
 	error_channels := make([]chan error, num_workers)
 
@@ -144,12 +157,6 @@ func (repo *Repository) visit_all_objects(vq *visitor_queue) (err error) {
 			err = any_worker_error
 		}
 	}
-
-	// notify that we are done pulling objects
-	if err == nil {
-		visiting_objects.Success = true
-	}
-	repo.notify(event.NotifyCompleteStage, &visiting_objects)
 
 	return
 }

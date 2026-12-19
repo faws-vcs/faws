@@ -19,6 +19,7 @@ var pull_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&pull_cmd)
 	flag := pull_cmd.Flags()
 	flag.BoolP("tag", "t", false, "pull the named tags instead of objects. If no tags are named, all tags from the origin will get pulled")
 	flag.BoolP("verbose", "v", false, "display extra information")
@@ -28,17 +29,10 @@ func init() {
 
 func run_pull_cmd(cmd *cobra.Command, args []string) {
 	var err error
-	var working_directory string
-	// use working directory as default repository location
-	working_directory, err = os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
 
 	// pull from the repository
 	var params = repository.PullParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 	}
 	if len(args) > 0 {
 		params.Ref = args

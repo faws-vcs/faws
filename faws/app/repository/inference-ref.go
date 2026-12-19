@@ -1,7 +1,6 @@
 package repository
 
 import (
-	"os"
 	"strings"
 
 	"github.com/faws-vcs/faws/faws/app"
@@ -47,14 +46,8 @@ func InferenceRefArg(n int) cobra.CompletionFunc {
 		if len(args) != n {
 			return
 		}
-		working_directory, err := os.Getwd()
-		if err != nil {
-			app.Fatal(err)
-			return
-		}
-
 		var params InferenceRefParams
-		params.Directory = working_directory
+		params.Directory = app.RepositoryDir(cmd)
 		params.Ref = toComplete
 
 		InferenceRef(&params)
@@ -68,14 +61,8 @@ func InferenceRefArg(n int) cobra.CompletionFunc {
 }
 
 func InferenceRefLastArg(cmd *cobra.Command, args []string, toComplete string) (completion []cobra.Completion, shell_comp_directive cobra.ShellCompDirective) {
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	var params InferenceRefParams
-	params.Directory = working_directory
+	params.Directory = app.RepositoryDir(cmd)
 	params.Ref = toComplete
 
 	InferenceRef(&params)

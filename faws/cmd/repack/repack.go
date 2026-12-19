@@ -1,8 +1,6 @@
 package repack
 
 import (
-	"os"
-
 	"github.com/dustin/go-humanize"
 	"github.com/faws-vcs/faws/faws/app"
 	"github.com/faws-vcs/faws/faws/app/repository"
@@ -19,6 +17,7 @@ var repack_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&repack_cmd)
 	flags := repack_cmd.Flags()
 	flags.StringP("max-archive-size", "n", "", "set the maximum size of a pack archive file (e.g. 10K, 50G)")
 	root.RootCmd.AddCommand(&repack_cmd)
@@ -27,18 +26,10 @@ func init() {
 func run_repack_cmd(cmd *cobra.Command, args []string) {
 	flags := cmd.Flags()
 	var (
-		err               error
-		working_directory string
+		err error
 	)
-	// use working directory as default repository location
-	working_directory, err = os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	var params repository.RepackParams
-	params.Directory = working_directory
+	params.Directory = app.RepositoryDir(cmd)
 
 	var max_archive_size string
 	max_archive_size, err = flags.GetString("max-archive-size")

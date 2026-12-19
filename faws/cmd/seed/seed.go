@@ -18,6 +18,7 @@ var seed_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&seed_cmd)
 	flag := seed_cmd.Flags()
 	flag.StringP("sign", "s", "", "use a signing identity to identify yourself with the P2P network")
 	flag.BoolP("quiet", "q", false, "shut up the interactive Hud")
@@ -31,12 +32,8 @@ func run_seed_cmd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
+	working_directory := app.RepositoryDir(cmd)
+	var err error
 
 	var params = repository.SeedParams{
 		Directory: working_directory,

@@ -19,6 +19,7 @@ var chmod_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&chmod_cmd)
 	root.RootCmd.AddCommand(&chmod_cmd)
 }
 
@@ -28,14 +29,9 @@ func run_chmod_cmd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-	}
-
 	var params repository.ChmodParams
-	params.Directory = working_directory
+	var err error
+	params.Directory = app.RepositoryDir(cmd)
 	params.Path = args[0]
 	params.Mode, err = revision.ParseFileMode(args[1])
 	if err != nil {

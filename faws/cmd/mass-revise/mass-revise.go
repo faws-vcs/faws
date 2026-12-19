@@ -21,6 +21,7 @@ var mass_revise_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&mass_revise_cmd)
 	flag := mass_revise_cmd.Flags()
 	flag.Bool("destroy", false, "destroy all current commits and replace with new ones")
 	flag.StringP("mode", "m", "", "the new filemode")
@@ -59,14 +60,8 @@ func run_mass_revise_cmd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-	}
-
 	var params = repository.MassReviseParams{
-		Directory:   working_directory,
+		Directory:   app.RepositoryDir(cmd),
 		Destructive: destroy,
 	}
 

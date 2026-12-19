@@ -19,6 +19,7 @@ var add_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&add_cmd)
 	flag := add_cmd.Flags()
 	flag.StringP("mode", "m", "", "file mode override")
 	// TODO: I want to add a flag that matches each filename added as a pathspec
@@ -57,14 +58,8 @@ func run_add_cmd(cmd *cobra.Command, args []string) {
 		app.Fatal(err)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-	}
-
 	var params = repository.AddFileParams{
-		Directory:   working_directory,
+		Directory:   app.RepositoryDir(cmd),
 		Destination: args[0],
 		Source:      args[1],
 		SourceIsRef: source_is_ref,
@@ -73,11 +68,11 @@ func run_add_cmd(cmd *cobra.Command, args []string) {
 	}
 
 	//if mode != "" {
-		params.SetMode = true
-		params.Mode, err = revision.ParseFileMode(mode)
-		if err != nil {
-			app.Fatal(err)
-		}
+	params.SetMode = true
+	params.Mode, err = revision.ParseFileMode(mode)
+	if err != nil {
+		app.Fatal(err)
+	}
 	//}
 
 	repository.AddFile(&params)

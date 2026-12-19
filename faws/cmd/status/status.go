@@ -1,8 +1,6 @@
 package status
 
 import (
-	"os"
-
 	"github.com/faws-vcs/faws/faws/app"
 	"github.com/faws-vcs/faws/faws/app/repository"
 	"github.com/faws-vcs/faws/faws/cmd/helpinfo"
@@ -18,24 +16,18 @@ var status_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&status_cmd)
 	flag := status_cmd.Flags()
 	flag.BoolP("show-lazy", "l", false, "show signatures of lazy files in the index")
 	root.RootCmd.AddCommand(&status_cmd)
 }
 
 func run_status_cmd(cmd *cobra.Command, args []string) {
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
-	flag := cmd.Flags()
-	// show the current repository status
+	var err error
 	var params = repository.StatParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 	}
+	flag := cmd.Flags()
 	params.ShowLazyFiles, err = flag.GetBool("show-lazy")
 	if err != nil {
 		return

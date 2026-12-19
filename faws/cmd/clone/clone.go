@@ -18,6 +18,7 @@ var clone_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&clone_cmd)
 	root.RootCmd.AddCommand(&clone_cmd)
 }
 
@@ -27,16 +28,9 @@ func run_clone_cmd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	// initialize the repository
 	var params = repository.CloneParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 		Remote:    args[0],
 	}
 

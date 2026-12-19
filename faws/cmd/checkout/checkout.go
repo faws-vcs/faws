@@ -20,6 +20,7 @@ var checkout_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&checkout_cmd)
 	flags := checkout_cmd.Flags()
 	flags.BoolP("overwrite", "w", false, "overwrite any files that may exist at the destination")
 	flags.BoolP("casefold-tree", "f", false, "when checking out a tree, entry names should be converted to lowercase before creating files. use this with caution!")
@@ -42,15 +43,8 @@ func run_checkout_cmd(cmd *cobra.Command, args []string) {
 		app.Fatal(err)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	var params = repository.CheckoutParams{
-		Directory:   working_directory,
+		Directory:   app.RepositoryDir(cmd),
 		Ref:         args[0],
 		Destination: args[1],
 	}

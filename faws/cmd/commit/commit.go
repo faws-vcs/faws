@@ -1,7 +1,6 @@
 package commit
 
 import (
-	"os"
 	"time"
 
 	"github.com/faws-vcs/faws/faws/app"
@@ -20,6 +19,7 @@ var commit_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&commit_cmd)
 	flags := commit_cmd.Flags()
 	flags.StringP("tag", "t", "", "a tag is required to make a commit")
 	flags.StringP("parent", "p", "", "optionally, you can base this commit off a parent commit")
@@ -31,13 +31,6 @@ func init() {
 
 func run_commit_cmd(cmd *cobra.Command, args []string) {
 	now := time.Now().Unix()
-
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
 
 	flags := cmd.Flags()
 
@@ -65,7 +58,7 @@ func run_commit_cmd(cmd *cobra.Command, args []string) {
 	}
 
 	var params repository.CommitParams
-	params.Directory = working_directory
+	params.Directory = app.RepositoryDir(cmd)
 	params.TreeDate = now
 	params.CommitDate = now
 	params.Tag = tag

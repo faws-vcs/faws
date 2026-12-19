@@ -36,6 +36,12 @@ var Text = map[string]string{
 	"repack":      "recompile all repository objects into a pack with unreachable objects purged",
 	"fsck":        "enumerate an object hierarchy (and optionally remove) corrupted objects",
 	"mass-revise": "correct big mistakes across all tags",
+
+	"write-archive": "write objects to stdout in a raw, unindexed pack archive",
+	"read-archive":  "read a raw, unindexed pack archive from stdin into the cache",
+
+	"write-tags": "print tags and their associated commits in text form",
+	"read-tags":  "read tags and associated commits from stdin into the tag directory",
 }
 
 var Categories = []CategoryEntry{

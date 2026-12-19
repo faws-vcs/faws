@@ -18,6 +18,7 @@ var log_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&log_cmd)
 	root.RootCmd.AddCommand(&log_cmd)
 }
 
@@ -27,15 +28,8 @@ func run_log_cmd(cmd *cobra.Command, args []string) {
 		os.Exit(1)
 	}
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	var params = repository.ViewLogParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 		Ref:       args[0],
 	}
 	repository.ViewLog(&params)

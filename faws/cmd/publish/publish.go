@@ -18,6 +18,7 @@ var publish_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&publish_cmd)
 	flag := publish_cmd.Flags()
 	flag.StringP("sign", "s", "", "specify a signing identity other than your current primary")
 	root.RootCmd.AddCommand(&publish_cmd)
@@ -25,17 +26,9 @@ func init() {
 
 func run_publish_cmd(cmd *cobra.Command, args []string) {
 	var err error
-	var working_directory string
-	// use working directory as default repository location
-	working_directory, err = os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
 	// publish from the repository
 	var params = repository.PublishParams{
-		Directory: working_directory,
+		Directory: app.RepositoryDir(cmd),
 	}
 	flag := cmd.Flags()
 	params.TrackerURL = os.Getenv("FAWS_TRACKER")

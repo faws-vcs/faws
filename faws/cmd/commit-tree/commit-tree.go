@@ -20,6 +20,7 @@ var commit_tree_cmd = cobra.Command{
 }
 
 func init() {
+	app.RepositoryDirFlag(&commit_tree_cmd)
 	flags := commit_tree_cmd.Flags()
 	flags.StringP("tag", "t", "", "a tag is required to make a commit")
 	flags.StringP("parent", "p", "", "optionally, you can base this commit off a parent commit")
@@ -37,13 +38,7 @@ func run_commit_tree_cmd(cmd *cobra.Command, args []string) {
 
 	now := time.Now().Unix()
 
-	// use working directory as default repository location
-	working_directory, err := os.Getwd()
-	if err != nil {
-		app.Fatal(err)
-		return
-	}
-
+	working_directory := app.RepositoryDir(cmd)
 	flags := cmd.Flags()
 
 	tag, err := flags.GetString("tag")
