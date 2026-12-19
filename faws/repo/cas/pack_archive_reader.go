@@ -3,6 +3,7 @@ package cas
 import (
 	"bufio"
 	"encoding/binary"
+	"fmt"
 	"io"
 )
 
@@ -12,16 +13,21 @@ type PackArchiveReader struct {
 }
 
 func (pack_archive_reader *PackArchiveReader) Open(reader io.Reader) (err error) {
+	var prefix Prefix
 	pack_archive_reader.file = bufio.NewReader(reader)
+	_, err = io.ReadFull(pack_archive_reader.file, prefix[:])
+	if err != nil {
+		return
+	}
+	if prefix != archive_prefix {
+		err = ErrPackArchiveNotExist
+		return
+	}
 	return
 }
 
 func (pack_archive_reader *PackArchiveReader) Read(b []byte) (n int, err error) {
 	n, err = pack_archive_reader.file.Read(b)
-	if err != nil {
-		return
-	}
-
 	pack_archive_reader.offset += int64(n)
 	return
 }
@@ -53,7 +59,7 @@ func (pack_archive_reader *PackArchiveReader) ReadObject() (offset int64, prefix
 		entry.Flag = pack_archive_entry_flag(flag[0])
 
 		if entry.Flag&pack_tbd_prefix != 0 {
-			_, err = io.ReadFull(pack_archive_reader.file, entry.TBDPrefix[:])
+			_, err = io.ReadFull(pack_archive_reader, entry.TBDPrefix[:])
 			if err != nil {
 				return
 			}
@@ -67,7 +73,11 @@ func (pack_archive_reader *PackArchiveReader) ReadObject() (offset int64, prefix
 		} else if entry.Flag&pack_commit_prefix != 0 {
 			prefix = Commit
 		} else {
-			err = ErrObjectCorrupted
+			err = fmt.Errorf(
+				"%w: no prefix: offset=%d, flag=%d",
+				ErrPackArchiveBadEntry,
+				offset,
+				entry.Flag)
 			return
 		}
 
@@ -92,7 +102,11 @@ func (pack_archive_reader *PackArchiveReader) ReadObject() (offset int64, prefix
 					return
 				}
 				if content_length >= MaxObjectSize*2 {
-					err = ErrObjectCorrupted
+					err = fmt.Errorf(
+						"%w: invalid size of packed object: offset=%d, size=%d",
+						ErrPackArchiveBadEntry,
+						offset,
+						content_length)
 					return
 				}
 				entry.Content = make([]byte, content_length)

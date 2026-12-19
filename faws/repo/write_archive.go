@@ -11,11 +11,6 @@ func (repo *Repository) WriteArchive(writer io.Writer, ref ...string) (err error
 	var vq visitor_queue
 	vq.init()
 
-	var archive_writer cas.PackArchiveWriter
-	if err = archive_writer.Open(writer); err != nil {
-		return
-	}
-
 	for _, r := range ref {
 		var object cas.ContentID
 		object, err = repo.ParseRef(r)
@@ -56,6 +51,11 @@ func (repo *Repository) WriteArchive(writer io.Writer, ref ...string) (err error
 	}
 
 	vq.destroy()
+
+	var archive_writer cas.PackArchiveWriter
+	if err = archive_writer.Open(writer); err != nil {
+		return
+	}
 
 	// var pack_objects event.NotifyParams
 	// pack_objects.Stage = event.StagePackObjects

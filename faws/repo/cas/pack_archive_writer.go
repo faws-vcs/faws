@@ -19,6 +19,10 @@ type PackArchiveWriter struct {
 
 func (pack_archive_writer *PackArchiveWriter) Open(writer io.Writer) (err error) {
 	pack_archive_writer.file = writer
+	if _, err = pack_archive_writer.file.Write(archive_prefix[:]); err != nil {
+		return
+	}
+	pack_archive_writer.offset = 4
 	return
 }
 
