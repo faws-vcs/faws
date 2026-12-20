@@ -1,8 +1,8 @@
 package repo
 
 import (
+	"bytes"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,13 +23,14 @@ const (
 
 var (
 	ErrCheckoutBadPrefix = fmt.Errorf("faws/repo: bad prefix")
-	ErrCheckoutOverwrite = fmt.Errorf("faws/repo: a file exists at the destination. pass -w, --overwrite to write anyway")
+	ErrCheckoutOverwrite = fmt.Errorf("faws/repo: a file exists at the destination that isn't part of the repository. pass -w, --overwrite to remove such files")
 )
 
 func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.FileMode, dest string, checkout_mode CheckoutMode) (err error) {
 	var (
 		file_data   []byte
 		file_prefix cas.Prefix
+		file_info   os.FileInfo
 	)
 	file_prefix, file_data, err = repo.objects.Load(file_hash)
 	if err != nil {
@@ -45,15 +46,14 @@ func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.Fil
 		perm |= 0111
 	}
 
-	if checkout_mode&CheckoutOverwrite == 0 {
-		if _, err = os.Stat(dest); err == nil {
-			err = ErrCheckoutOverwrite
-			return
-		}
-	}
+	file_info, err = os.Stat(dest)
+	file_exists := err == nil
 
-	var file_size int64
-	var part_size int64
+	var (
+		file_size     int64
+		part_size     int64
+		max_part_size int64
+	)
 	// compute file size
 	part_hashes := file_data
 	var part_hash cas.ContentID
@@ -66,6 +66,27 @@ func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.Fil
 			return
 		}
 		file_size += part_size
+		if part_size > max_part_size {
+			max_part_size = part_size
+		}
+	}
+
+	if checkout_mode&CheckoutOverwrite == 0 {
+		// we may not overwrite a file that already exists, not without permission.
+		if file_exists && file_info.Size() != file_size {
+			err = fmt.Errorf("%w: %s", ErrCheckoutOverwrite, dest)
+			return
+		}
+	} else {
+		if file_exists {
+			if file_info.IsDir() {
+				// if a directory be where there should be a file
+				// we should remove the directory and its contents
+				if err = os.RemoveAll(dest); err != nil {
+					return
+				}
+			}
+		}
 	}
 
 	var notify_checkout event.NotifyParams
@@ -74,27 +95,37 @@ func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.Fil
 	repo.notify(event.NotifyCheckoutFile, &notify_checkout)
 
 	var file *os.File
-	file, err = os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_RDWR, perm)
+	file, err = os.OpenFile(dest, os.O_CREATE|os.O_RDWR, perm)
 	if err != nil {
 		return
 	}
-	// allocate file size
-	if _, err = file.Seek(file_size, io.SeekStart); err != nil {
-		return
-	}
-	if _, err = file.Seek(0, io.SeekStart); err != nil {
-		return
+
+	// if we have permission, set the file to its size in the repository
+	if !file_exists || checkout_mode&CheckoutOverwrite != 0 {
+		if err = file.Truncate(file_size); err != nil {
+			err = fmt.Errorf("faws/repo: truncation failure: %w", err)
+			return
+		}
 	}
 
+	var part_on_disk []byte
+	if file_exists {
+		// allocate scratch space to check each part on disk
+		part_on_disk = make([]byte, max_part_size)
+	}
+
+	//
 	var (
 		part_prefix cas.Prefix
 		part_data   []byte
+		offset      int64
 	)
 	part_hashes = file_data
 	for len(part_hashes) > 0 {
 		copy(part_hash[:], part_hashes[:cas.ContentIDSize])
 		part_hashes = part_hashes[cas.ContentIDSize:]
 		part_prefix, part_data, err = repo.objects.Load(part_hash)
+		part_size := int64(len(part_data))
 		if err != nil {
 			return
 		}
@@ -102,11 +133,30 @@ func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.Fil
 			err = ErrCheckoutBadPrefix
 			return
 		}
-
-		_, err = file.Write(part_data)
-		if err != nil {
-			return
+		if file_exists {
+			// read the file part on disk in order to determine whether to write
+			if _, err = file.ReadAt(part_on_disk[:part_size], offset); err != nil {
+				err = fmt.Errorf("repo: failed to read from disk, even though we truncated earlier: %w", err)
+				return
+			}
+			// write, if they are not equal
+			if !bytes.Equal(part_on_disk[:part_size], part_data) {
+				if checkout_mode&CheckoutOverwrite == 0 {
+					err = fmt.Errorf("%w: %s", ErrCheckoutOverwrite, dest)
+					return
+				}
+				_, err = file.WriteAt(part_data, offset)
+				if err != nil {
+					return
+				}
+			}
+		} else {
+			_, err = file.WriteAt(part_data, offset)
+			if err != nil {
+				return
+			}
 		}
+		offset += part_size
 
 		var notify_checkout_file_part event.NotifyParams
 		notify_checkout_file_part.Count = int64(len(part_data))
@@ -119,15 +169,33 @@ func (repo *Repository) checkout_file(file_hash cas.ContentID, mode revision.Fil
 }
 
 func (repo *Repository) checkout_tree(tree_hash cas.ContentID, dest string, checkout_mode CheckoutMode) (err error) {
-	var tree *revision.Tree
+	var (
+		tree     *revision.Tree
+		dir_info os.FileInfo
+	)
 	tree, err = repo.load_tree(tree_hash)
 	if err != nil {
 		return
 	}
 
-	err = os.Mkdir(dest, fs.DefaultPublicDirPerm)
-	if err != nil && !os.IsExist(err) {
-		return
+	dir_info, err = os.Stat(dest)
+	if err == nil {
+		if !dir_info.IsDir() {
+			if checkout_mode&CheckoutOverwrite != 0 {
+				// remove the offending file if we have permission overwrite
+				if err = os.Remove(dest); err != nil {
+					return
+				}
+			} else {
+				err = fmt.Errorf("%w: %s", ErrCheckoutOverwrite, dest)
+				return
+			}
+		}
+	} else {
+		err = os.Mkdir(dest, fs.DefaultPublicDirPerm)
+		if err != nil && !os.IsExist(err) {
+			return
+		}
 	}
 
 	for _, tree_entry := range tree.Entries {
